@@ -1,0 +1,38 @@
+name: build
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          
+      - name: Unzip project
+        run: unzip claude-addon*.zip
+        
+      - name: Show structure (для отладки)
+        run: ls -R . | head -100
+
+      - name: Fix permissions for gradlew
+        run: find . -name "gradlew" -exec chmod +x {} \;
+
+      - name: Build with Gradle
+        run: |
+          # Ищем папку, где лежит gradlew, и запускаем сборку оттуда
+          GRADLEW_PATH=$(find . -name "gradlew" -type f | head -n 1)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "Ошибка: gradlew не найден!"
+            exit 1
+          fi
+          cd $(dirname "$GRADLEW_PATH")
+          ./gradlew build --no-daemon
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: "**/build/libs/*.jar"
